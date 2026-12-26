@@ -1,1 +1,122 @@
-This is Puzzle game
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>Picture Puzzle</title>
+  <style>
+    :root { color-scheme: light; --ink:#21281f; --muted:#72786e; --green:#385b42; --paper:#fffefa; --line:#e5e5dc; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:#f7f5ef; color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif }
+    button,select { font:inherit }
+    .wrap { width:min(1100px,100% - 36px); margin:0 auto; padding:34px 0 48px }
+    header { display:flex; justify-content:space-between; align-items:center; gap:20px; margin-bottom:24px }
+    .brand { color:var(--green); font-weight:800; letter-spacing:.13em; font-size:.76rem; text-transform:uppercase }
+    h1 { margin:5px 0 0; font:700 clamp(2rem,5vw,3.2rem)/1.05 Georgia,serif; letter-spacing:-.035em }
+    .tagline { margin:8px 0 0; color:var(--muted) }
+    .controls { display:flex; flex-wrap:wrap; gap:12px; padding:16px; margin-bottom:20px; background:var(--paper); border:1px solid var(--line); border-radius:15px }
+    .field { display:grid; gap:5px; flex:1 1 190px }
+    label { color:#51574f; font-size:.79rem; font-weight:700 }
+    select { width:100%; padding:10px 12px; color:var(--ink); background:white; border:1px solid #d9dcd2; border-radius:9px; cursor:pointer }
+    .button { align-self:end; padding:10px 17px; border:0; border-radius:9px; color:white; background:var(--green); font-weight:700; cursor:pointer; transition:background .15s,transform .15s }
+    .button:hover { background:#294933; transform:translateY(-1px) }
+    .button.secondary { color:var(--green); background:#edf1e9; border:1px solid #dce5d8 }
+    .game { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr); gap:18px; align-items:start }
+    .panel { min-width:0; padding:18px; background:var(--paper); border:1px solid var(--line); border-radius:15px }
+    .panel-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:0 0 13px }
+    h2 { margin:0; font-size:1rem }
+    .sub { color:var(--muted); font-size:.83rem }
+    #board,#tray { display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); gap:3px; width:100%; aspect-ratio:var(--aspect); overflow:hidden; padding:4px; border-radius:10px; background:#e7e6de; touch-action:none }
+    .slot { min-width:0; min-height:0; padding:0; border:0; border-radius:2px; background:rgba(255,255,255,.32); outline:1px solid rgba(255,255,255,.42); cursor:pointer; position:relative }
+    #board.waiting .slot:empty { background:#e5f0df; outline:2px solid rgba(56,91,66,.2); cursor:copy }
+    #board.waiting .slot:empty:hover { background:#cfe2c8 }
+    .slot:focus-visible,.piece:focus-visible { z-index:1; outline:3px solid #f0a942 }
+    .tray-cell { min-width:0; min-height:0; display:flex; border-radius:2px; background:rgba(255,255,255,.28); outline:1px solid rgba(255,255,255,.4) }
+    .tray-cell:empty { background:transparent }
+    .tray-cell.drop-target,.slot.drop-target { background:#dcebd4; outline:2px solid var(--green) }
+    .piece { display:block; width:100%; height:100%; min-height:0; padding:0; border:0; border-radius:2px; background-image:var(--image); background-position:var(--x) var(--y); background-repeat:no-repeat; cursor:grab; touch-action:none; user-select:none }
+    .piece:active { cursor:grabbing }
+    .slot.selected,.piece.selected { outline:3px solid #e9a33a; z-index:1 }
+    #tray { margin-top:2px; background:#f0efe8 }
+    .empty { border-radius:2px; background:#e7e6de }
+    .status { min-height:25px; margin:13px 0 0; color:var(--muted); font-size:.88rem }
+    .status.won { color:#2c6a3c; font-weight:750 }
+    .hint { color:var(--muted); font-size:.8rem; margin:6px 0 0 }
+    #win { display:none; margin:14px 0 0; padding:12px 14px; border-radius:10px; color:#245b31; background:#eaf4e8; font-weight:750 }
+    #win.show { display:block }
+    .preview { display:flex; align-items:center; gap:10px; margin-top:14px; color:var(--muted); font-size:.82rem }
+    .preview img { width:140px; height:110px; object-fit:contain; object-position:center; padding:3px; background:#f0efe8; border-radius:8px; border:1px solid var(--line) }
+    .preview { align-items:center }
+    .preview img { cursor:zoom-in }
+    .preview img:hover { border-color:var(--green) }
+    .picture-modal { position:fixed; inset:0; z-index:10; display:none; align-items:center; justify-content:center; padding:24px; background:rgba(18,24,18,.78) }
+    .picture-modal.open { display:flex }
+    .picture-modal-content { position:relative; display:flex; align-items:center; justify-content:center; width:min(720px,90vw); height:min(850px,88vh); padding:18px; background:var(--paper); border:1px solid rgba(255,255,255,.5); border-radius:16px; box-shadow:0 18px 70px rgba(0,0,0,.4) }
+    .picture-modal img { width:100%; height:100%; object-fit:contain; border-radius:8px }
+    .picture-modal-close { position:absolute; top:8px; right:8px; z-index:1; width:38px; height:38px; border:0; border-radius:50%; color:white; background:var(--green); font-size:1.35rem; cursor:pointer }
+    @media (max-width:720px) { .wrap { padding-top:24px } header { align-items:flex-start } .game { grid-template-columns:1fr } .panel { padding:14px } }
+    @media (max-width:400px) { .wrap { width:calc(100% - 22px) } .controls { padding:12px } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div><div class="brand">A little brain break</div><h1>Picture Puzzle</h1><p class="tagline">Put the picture back together, one piece at a time.</p></div>
+    </header>
+    <section class="controls" aria-label="Puzzle options">
+      <div class="field"><label for="picture">Choose a picture</label><select id="picture"><option value="macaw">Scarlet macaw</option><option value="panda">Red panda</option></select></div>
+      <div class="field"><label for="count">Number of pieces</label><select id="count"><option value="20">20 pieces · relaxed</option><option value="50">50 pieces · tricky</option></select></div>
+      <button class="button" id="start">New puzzle</button>
+      <button class="button secondary" id="shuffle">Shuffle again</button>
+      <button class="button" id="submit">Submit puzzle</button>
+    </section>
+    <section class="game" aria-label="Puzzle game">
+      <div class="panel">
+        <div class="panel-head"><h2>Build the picture</h2><span class="sub" id="progress">0 / 20 placed</span></div>
+        <div id="board" aria-label="Puzzle board"></div>
+        <p class="status" id="status" aria-live="polite">Select a piece, then select a board space. You can also drag pieces.</p>
+        <div id="win" role="status" aria-live="assertive">🎉 Picture complete! You’re the puzzle champion!</div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Your pieces</h2><span class="sub" id="piece-count">20 pieces</span></div>
+        <div id="tray" aria-label="Available puzzle pieces"></div>
+        <p class="hint">Click a piece, then a space to place or swap it. Drag and drop works too.</p>
+        <div class="preview"><img id="preview" alt="Completed picture preview" title="Click to view larger"><span>Click picture to view larger</span></div>
+      </div>
+    </section>
+  </main>
+  <div class="picture-modal" id="picture-modal" role="dialog" aria-modal="true" aria-label="Picture reference">
+    <div class="picture-modal-content"><button class="picture-modal-close" id="picture-modal-close" type="button" aria-label="Close picture">×</button><img id="large-preview" alt="Large completed picture reference"></div>
+  </div>
+  <script>
+    const pictures={macaw:'closeup-scarlet-macaw-from-side-view-scarlet-macaw-closeup-head.jpg',panda:'beautiful-endangered-red-panda-green-tree.jpg'};
+    const board=document.querySelector('#board'),tray=document.querySelector('#tray'),pictureSelect=document.querySelector('#picture'),countSelect=document.querySelector('#count');
+    let cols=5,rows=4,locations=[],pieces=[],selected=null;
+    const shuffleArray=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+    function setup(){
+      const total=Number(countSelect.value);cols=total===20?5:10;rows=total/cols;const imageUrl=pictures[pictureSelect.value];
+      const probe=new Image();probe.onload=()=>document.documentElement.style.setProperty('--aspect',`${probe.naturalWidth}/${probe.naturalHeight}`);probe.src=imageUrl;
+      document.documentElement.style.setProperty('--image',`url("${imageUrl}")`);document.querySelector('#preview').src=imageUrl;document.querySelector('#large-preview').src=imageUrl;
+      locations=Array(total).fill(null);pieces=Array(total);selected=null;board.replaceChildren();tray.replaceChildren();board.classList.remove('waiting');board.style.setProperty('--cols',cols);tray.style.setProperty('--cols',cols);
+      for(let i=0;i<total;i++){const slot=document.createElement('div');slot.className='slot';slot.tabIndex=0;slot.setAttribute('role','button');slot.setAttribute('aria-label',`Board space ${i+1}`);slot.dataset.zone='board';slot.dataset.index=i;slot.addEventListener('click',()=>activateSpace('board',i));slot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activateSpace('board',i)}});board.append(slot);const cell=document.createElement('div');cell.className='tray-cell';cell.dataset.zone='tray';cell.dataset.index=i;cell.addEventListener('click',()=>activateSpace('tray',i));tray.append(cell)}
+      shuffleArray(Array.from({length:total},(_,i)=>i)).forEach((id,index)=>{locations[id]={zone:'tray',index};const piece=document.createElement('button');piece.className='piece';piece.type='button';piece.draggable=true;piece.dataset.piece=id;piece.setAttribute('aria-label',`Puzzle piece ${id+1}`);piece.style.backgroundSize=`${cols*100}% ${rows*100}%`;piece.style.setProperty('--x',`${(id%cols)/(cols-1)*100}%`);piece.style.setProperty('--y',`${Math.floor(id/cols)/(rows-1)*100}%`);piece.addEventListener('click',e=>{e.stopPropagation();activatePiece(id)});piece.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',String(id));e.dataTransfer.effectAllowed='move'});pieces[id]=piece});
+      for(const space of [...board.children,...tray.children]){space.addEventListener('dragover',e=>{e.preventDefault();space.classList.add('drop-target')});space.addEventListener('dragleave',()=>space.classList.remove('drop-target'));space.addEventListener('drop',e=>{e.preventDefault();space.classList.remove('drop-target');movePiece(Number(e.dataTransfer.getData('text/plain')),space.dataset.zone,Number(space.dataset.index))})}
+      document.querySelector('#piece-count').textContent=`${total} pieces`;document.querySelector('#win').classList.remove('show');document.querySelector('#status').classList.remove('won');setMessage('Select a piece, then choose a space or another piece to move or swap it.');render();
+    }
+    function setMessage(message,won=false){const status=document.querySelector('#status');status.textContent=message;status.classList.toggle('won',won)}
+    function render(){[...board.children,...tray.children].forEach(space=>space.replaceChildren());let correct=0,onBoard=0;locations.forEach((loc,id)=>{if(!loc)return;const space=(loc.zone==='board'?board:tray).children[loc.index];space.append(pieces[id]);pieces[id].classList.toggle('selected',selected===id);if(loc.zone==='board'){onBoard++;if(loc.index===id)correct++}});document.querySelector('#progress').textContent=`${correct} correct · ${onBoard}/${locations.length} on board`;board.classList.toggle('waiting',selected!==null)}
+    function activatePiece(id){if(selected===null){selected=id;setMessage('Choose an empty highlighted space, or select another piece to swap.');render();return}if(selected===id){selected=null;setMessage('Selection cleared.');render();return}const target=locations[id];movePiece(selected,target.zone,target.index)}
+    function activateSpace(zone,index){if(selected===null){const id=locations.findIndex(loc=>loc&&loc.zone===zone&&loc.index===index);if(id>=0)activatePiece(id);return}movePiece(selected,zone,index)}
+    function movePiece(id,zone,index){const targetId=locations.findIndex(loc=>loc&&loc.zone===zone&&loc.index===index);const origin={...locations[id]};if(targetId>=0)locations[targetId]=origin;locations[id]={zone,index};selected=null;document.querySelector('#win').classList.remove('show');setMessage('Piece moved. Continue arranging, then submit to check the puzzle.');render()}
+    function submit(){const complete=locations.every((loc,id)=>loc&&loc.zone==='board'&&loc.index===id);if(complete){document.querySelector('#win').classList.add('show');setMessage('All pieces are correctly placed. You solved the puzzle!',true)}else{document.querySelector('#win').classList.remove('show');const onBoard=locations.filter(loc=>loc?.zone==='board').length;setMessage(onBoard<locations.length?`Puzzle incomplete: ${onBoard} of ${locations.length} pieces are on the board. Place the rest, then submit again.`:'Puzzle incomplete: some pieces are in the wrong spaces. Keep adjusting them and submit again.')}}
+    const modal=document.querySelector('#picture-modal');
+    function closePicture(){modal.classList.remove('open');document.querySelector('#preview').focus()}
+    document.querySelector('#preview').addEventListener('click',()=>{modal.classList.add('open');document.querySelector('#picture-modal-close').focus()});
+    document.querySelector('#picture-modal-close').addEventListener('click',closePicture);
+    modal.addEventListener('click',e=>{if(e.target===modal)closePicture()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))closePicture()});
+    document.querySelector('#start').addEventListener('click',setup);document.querySelector('#shuffle').addEventListener('click',setup);document.querySelector('#submit').addEventListener('click',submit);pictureSelect.addEventListener('change',setup);countSelect.addEventListener('change',setup);setup();
+  </script>
+</body>
+</html>
